@@ -19,13 +19,21 @@ npm run build
 ### Configuration
 
 #### Getting Your User ID
-You need to get your Eight Sleep user ID once and add it to your configuration. This prevents the client from having to authenticate with email/password on every request. You have two options:
+You should still capture your Eight Sleep user ID once and add it to your configuration, and set the Eight Sleep app's OAuth client ID and secret in the MCP's environment (`EIGHT_SLEEP_CLIENT_ID`, `EIGHT_SLEEP_CLIENT_SECRET`); this fork keeps no client values in its source.
 
-Option 1: Direct API Call
+Option 1: OAuth token endpoint (current)
 1. ```bash
-curl -X POST https://client-api.8slp.net/v1/auth/login \
+curl -X POST https://auth-api.8slp.net/v1/tokens \
   -H "Content-Type: application/json" \
-  -d '{"email":"your_email","password":"your_password"}'
+  -H "Accept: application/json" \
+  -H "User-Agent: Home Assistant 1.0.18" \
+  -d '{
+    "client_id":"<known-or-captured-client-id>",
+    "client_secret":"<known-or-captured-client-secret>",
+    "grant_type":"password",
+    "username":"your_email",
+    "password":"your_password"
+  }'
 ```
 
 2. Add the user ID to your configuration as shown below.
@@ -53,6 +61,8 @@ Create a `.env` file:
 EIGHT_SLEEP_EMAIL=your_email
 EIGHT_SLEEP_PASSWORD=your_password
 EIGHT_SLEEP_USER_ID=your_user_id  # Required: Add the userId from one of the methods above
+EIGHT_SLEEP_TIMEZONE=America/New_York
+# Optional overrides if Eight Sleep rotates the app credentials:
 EIGHT_SLEEP_CLIENT_ID=your_client_id
 EIGHT_SLEEP_CLIENT_SECRET=your_client_secret
 ```
@@ -70,15 +80,14 @@ Add to Claude Desktop's config (Settings → Developer → Edit Config):
                 "EIGHT_SLEEP_EMAIL": "your_email", // email and password not required once you have userid
                 "EIGHT_SLEEP_PASSWORD": "your_password", // email and password not required once you have userid
                 "EIGHT_SLEEP_USER_ID": "your_user_id",
-                "EIGHT_SLEEP_CLIENT_ID": "your_client_id", // optional
-                "EIGHT_SLEEP_CLIENT_SECRET": "your_client_secret" // optional
+                "EIGHT_SLEEP_TIMEZONE": "America/New_York"
             }
         }
     }
 }
 ```
 
-> **Important**: Adding your user ID to the configuration is required to avoid having to authenticate with email/password on every request. Make sure to get it using one of the methods above.
+> **Important**: Adding your user ID is still recommended. `EIGHT_SLEEP_CLIENT_ID` and `EIGHT_SLEEP_CLIENT_SECRET` are required.
 
 Restart Claude Desktop after saving.
 
@@ -86,12 +95,8 @@ Restart Claude Desktop after saving.
 
 ### User Information
 - `getUsers` - Get user profile information
-- `getUserPreferences` - Get user preferences (units, timezone, bed side)
-- `updateUserPreferences` - Update user preferences
 
-### Device Control
-- `getDeviceStatus` - Get device status (online, firmware, water level)
-- `setDevicePower` - Turn device on/off
+### Bed / Presence
 - `getPresence` - Check if user is in bed
 
 ### Temperature Control
@@ -107,6 +112,10 @@ Restart Claude Desktop after saving.
 - `getSleepScore` - Get sleep score for a date
 - `getSleepStages` - Get sleep stages (awake, light, deep, REM)
 - `getHrv` - Get Heart Rate Variability data
+- `getHeartRate` - Get heart rate summary for a date
+- `getRespiratoryRate` - Get respiratory rate for a date
+- `getSleepTiming` - Get bedtime, waketime, and duration for a date
+- `getSleepFitnessTrends` - Get sleep fitness trend scores
 - `getHeartRate` - Get heart rate data
 - `getRespiratoryRate` - Get respiratory rate data
 - `getSleepTiming` - Get bedtime and wake time

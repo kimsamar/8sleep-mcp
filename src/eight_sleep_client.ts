@@ -4,6 +4,8 @@ import { config } from './config.js';
 interface AuthResponse {
   access_token: string;
   expires_in: number;
+  refresh_token?: string;
+  token_type?: string;
   userId: string;
 }
 
@@ -64,8 +66,9 @@ export class EightSleepClient {
       baseURL: config.api.baseUrl,
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'Eight Sleep MCP Client/1.0',
+        'User-Agent': 'okhttp/4.9.3',
         'Accept': 'application/json',
+        'Accept-Encoding': 'gzip',
       },
     });
 
@@ -73,8 +76,9 @@ export class EightSleepClient {
       baseURL: config.api.authUrl,
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'Eight Sleep MCP Client/1.0',
+        'User-Agent': 'Home Assistant 1.0.18',
         'Accept': 'application/json',
+        'Accept-Encoding': 'gzip',
       },
     });
 
@@ -130,10 +134,15 @@ export class EightSleepClient {
       }
 
       this.token = response.data.access_token;
-      this.userId = config.auth.userId;
+      this.userId = response.data.userId || config.auth.userId;
     } catch (error) {
       if (error instanceof AxiosError) {
-        throw new Error(`Failed to authenticate with Eight Sleep: ${error.response?.data?.message || error.message}`);
+        const data = error.response?.data as Record<string, unknown> | undefined;
+        const detail =
+          (typeof data?.error_description === 'string' && data.error_description) ||
+          (typeof data?.message === 'string' && data.message) ||
+          error.message;
+        throw new Error(`Failed to authenticate with Eight Sleep: ${detail}`);
       }
       throw new Error('Failed to authenticate with Eight Sleep');
     }
@@ -210,7 +219,7 @@ export class EightSleepClient {
     try {
       // Use the trends endpoint with proper parameters
       const params: Record<string, string> = {
-        tz: "America/Los_Angeles",  // Using proper IANA timezone format
+        tz: config.api.timezone,
         from: startDate,
         to: endDate || new Date(new Date(startDate).getTime() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         "include-main": "false",
@@ -337,10 +346,12 @@ export class EightSleepClient {
 
   // Additional Sleep Data
   async getRespiratoryRate(userId: string, date: string): Promise<number> {
-    const response = await this.client.get(`/users/${userId}/sleep/respiratory_rate`, {
-      params: { date }
-    });
-    return response.data.average;
+    const sleepData = await this.getSleepData(userId, date);
+    if (!sleepData || sleepData.length === 0) {
+      throw new Error(`No sleep data found for date ${date}`);
+    }
+
+    return sleepData[0].sleepQualityScore?.respiratoryRate?.average;
   }
 
   async getHeartRate(userId: string, date: string): Promise<{
@@ -348,10 +359,17 @@ export class EightSleepClient {
     min: number;
     max: number;
   }> {
-    const response = await this.client.get(`/users/${userId}/sleep/heart_rate`, {
-      params: { date }
-    });
-    return response.data;
+    const sleepData = await this.getSleepData(userId, date);
+    if (!sleepData || sleepData.length === 0) {
+      throw new Error(`No sleep data found for date ${date}`);
+    }
+
+    const heartRate = sleepData[0].sleepQualityScore?.heartRate;
+    return {
+      average: heartRate?.average,
+      min: heartRate?.lowerRange,
+      max: heartRate?.upperRange,
+    };
   }
 
   async getSleepTiming(userId: string, date: string): Promise<{
@@ -359,20 +377,37 @@ export class EightSleepClient {
     waketime: string;
     duration: number;
   }> {
-    const response = await this.client.get(`/users/${userId}/sleep/timing`, {
-      params: { date }
-    });
-    return response.data;
+    const sleepData = await this.getSleepData(userId, date);
+    if (!sleepData || sleepData.length === 0) {
+      throw new Error(`No sleep data found for date ${date}`);
+    }
+
+    return {
+      bedtime: sleepData[0].sleepStart,
+      waketime: sleepData[0].sleepEnd,
+      duration: sleepData[0].sleepDuration,
+    };
   }
 
   async getSleepFitnessTrends(userId: string, days: number = 7): Promise<{
     date: string;
     score: number;
   }[]> {
-    const response = await this.client.get(`/users/${userId}/sleep/fitness/trends`, {
-      params: { days }
-    });
-    return response.data.trends;
+    const endDate = new Date();
+    const startDate = new Date(endDate);
+    startDate.setDate(endDate.getDate() - (days - 1));
+
+    const formatDate = (date: Date) => date.toISOString().split('T')[0];
+    const sleepData = await this.getSleepData(
+      userId,
+      formatDate(startDate),
+      formatDate(endDate)
+    );
+
+    return sleepData.map((day) => ({
+      date: day.day,
+      score: day.score,
+    }));
   }
 
   // Temperature Scheduling

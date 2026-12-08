@@ -2,10 +2,13 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const LOCAL_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
 export const config = {
   api: {
     baseUrl: 'https://client-api.8slp.net/v1',
     authUrl: 'https://auth-api.8slp.net/v1/tokens',
+    timezone: process.env.EIGHT_SLEEP_TIMEZONE || LOCAL_TIMEZONE,
   },
   auth: {
     email: process.env.EIGHT_SLEEP_EMAIL || '',
@@ -17,4 +20,4 @@ export const config = {
   server: {
     port: process.env.PORT || 8001,
   },
-}; 
+};

@@ -28,6 +28,9 @@ async function main() {
     const dateSchema = {
         date: z.string()
     };
+    const daysSchema = {
+        days: z.number().int().positive().optional()
+    };
 
     // Add tools
     server.tool('getUsers', {}, async () => ({
@@ -60,6 +63,22 @@ async function main() {
 
     server.tool('getPresence', {}, async () => ({
         content: [{ type: 'text', text: JSON.stringify(await eightFunctions.getPresence(userId)) }]
+    }));
+
+    server.tool('getRespiratoryRate', dateSchema, async (args) => ({
+        content: [{ type: 'text', text: JSON.stringify(await eightFunctions.getRespiratoryRate(userId, args.date)) }]
+    }));
+
+    server.tool('getHeartRate', dateSchema, async (args) => ({
+        content: [{ type: 'text', text: JSON.stringify(await eightFunctions.getHeartRate(userId, args.date)) }]
+    }));
+
+    server.tool('getSleepTiming', dateSchema, async (args) => ({
+        content: [{ type: 'text', text: JSON.stringify(await eightFunctions.getSleepTiming(userId, args.date)) }]
+    }));
+
+    server.tool('getSleepFitnessTrends', daysSchema, async (args) => ({
+        content: [{ type: 'text', text: JSON.stringify(await eightFunctions.getSleepFitnessTrends(userId, args.days)) }]
     }));
 
     const transport = new StdioServerTransport();
